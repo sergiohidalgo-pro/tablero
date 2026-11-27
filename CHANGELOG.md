@@ -2,6 +2,12 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado semántico.
 
+## [1.1.3] - 2026-11-27
+
+### Añadido
+
+- Sección «Data-driven boards» en `SKILL.md`: cuando el tablero tiene un archivo de datos (`tablero.json`) y un builder que lo renderiza, los cambios van por `set`, `event` y `build`, nunca parchando el HTML generado; un build rechazado es una brecha real, y los vigías de corridas largas pueden registrar hitos por su cuenta.
+
 ## [1.1.2] - 2026-09-02
 
 ### Corregido

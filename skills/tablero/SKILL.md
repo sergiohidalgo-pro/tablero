@@ -4,7 +4,7 @@ description: "Trigger: tablero, estado del proyecto, dónde vamos, avance, proje
 license: MIT
 metadata:
   author: "sergiohidalgo-pro"
-  version: "1.1.2"
+  version: "1.1.3"
 ---
 
 ## Activation Contract
@@ -32,6 +32,15 @@ Do NOT load for a one-line status answer, a commit log summary, or a plain check
 - Before republishing over an existing URL, read the LIVE version and merge onto it. Never rebuild from the copy you downloaded when the session started: another session may have published in between, and its version may be fresher than yours. If the live version and your evidence disagree, re-check the primary source before overwriting — the tablero published last is not automatically the one that is right, and a wrong figure inherited silently is worse than a stale one.
 - The artifact is written in Spanish (neutral, `tú`); code identifiers stay in English.
 - When publishing with the Artifact tool, load the `artifact-design` skill before writing the file, as that tool requires.
+
+## Data-driven boards
+
+Some boards come with a data file (`tablero.json`) and a builder CLI that renders the HTML from it (for example a `tablero.py` with `set`, `event` and `build`). When one does, the data file is the source of truth and the HTML is output:
+
+- Change values with the builder's `set`, record each milestone with `event` (it stamps the local time and refreshes the stamp), then `build`. Do not hand-patch the generated HTML: the next build overwrites the edit, and the page stops matching its data.
+- A refused build (Σ act vs sessions, stamp length, anchors) is a real gap. Fix the data rather than working around the check.
+- Watchers of long runs may call `event` on their own, so the board moves without a model turn. Read the log before adding a milestone, to avoid a duplicate.
+- Without a data file, follow the Execution Steps below. The Hard Rules apply either way.
 
 ## Decision Gates
 

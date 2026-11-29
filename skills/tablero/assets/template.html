@@ -353,6 +353,9 @@ table.cost tr.total td{font-weight:600;border-bottom:0;border-top:2px solid var(
 .gantt .brk polyline{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linejoin:round}
 .gantt .brk text{fill:var(--faint);font-size:10px}
 .gantt .brk{cursor:help}
+/* one executive line under each section title, computed from the data */
+.sec-sum{margin:-6px 0 16px;font-size:14px;line-height:1.45;color:var(--muted);max-width:110ch}
+.sec-sum b{color:var(--ink);font-weight:600}
 .summary-line{display:flex;gap:22px;flex-wrap:wrap;font-size:13.5px;margin-top:8px;color:var(--muted)}
 .summary-line b{font-family:var(--font-display);font-size:17px;color:var(--ink)}
 
@@ -753,7 +756,7 @@ footer code{font-family:var(--font-mono);font-size:12px}
     const T=totals(S.buffer); const workdays=S.groups.length?countWork(parseDate(startDate()),S.finish,S.mode):0;
     const bs=$('#blockstart').value||'09:00'; const [bh,bm]=bs.split(':').map(Number); const endM=bh*60+bm+Math.round(S.hpd*60); const endStr=`${String(Math.floor(endM/60)%24).padStart(2,'0')}:${String(endM%60).padStart(2,'0')}`;
     $('#gantt-summary').innerHTML=`<span>Pendiente con buffer <b>${fmt1(T.estBuf)} h</b></span><span>Bloque diario <b>${bs}–${endStr}</b> (${fmt1(S.hpd)} h)</span><span>Días de trabajo <b>${workdays}</b></span><span>Cierre estimado <b>${S.finish?fdate(S.finish):'–'}</b></span>`;
-    renderStatus(S,T);
+    renderStatus(S,T); renderSummaries(S,T);
     renderRhythm(S);
   }
 
@@ -852,6 +855,23 @@ footer code{font-family:var(--font-mono);font-size:12px}
       g.addEventListener('click',open);
       g.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();open()} });
     });
+  }
+
+  // ---------- section summaries ----------
+  function renderSummaries(S,T){
+    const put=(id,html)=>{const sec=document.getElementById(id); if(!sec||!html)return; let p=sec.querySelector(':scope>.sec-sum');
+      if(!p){p=document.createElement('p'); p.className='sec-sum'; const h=sec.querySelector(':scope>h2'); if(h)h.after(p); else sec.prepend(p)} p.innerHTML=html};
+    const cut=(t,n)=>t.length>n?t.slice(0,n-1).trimEnd()+'…':t;
+    const ev=[...document.querySelectorAll('#donde li')].find(e=>/^\s*\d{1,2}:\d{2}\s/.test(e.textContent));
+    put('donde', ev?'Último: '+cut(ev.textContent.trim().replace(/\s+/g,' '),130):'');
+    const g=[...document.querySelectorAll('#diagram g[data-s]')], n=k=>g.filter(x=>x.dataset.s===k).length;
+    if(g.length)put('arq',`<b>${n('done')}</b> encendido${n('done')===1?'':'s'} · <b>${n('doing')}</b> parcial${n('doing')===1?'':'es'} · <b>${n('todo')}</b> apagado${n('todo')===1?'':'s'}, de ${g.length} componentes`);
+    const all=PHASES.flatMap(p=>p.tasks), doing=all.filter(t=>t.s==='doing').length, blocked=all.filter(t=>t.s==='blocked').length;
+    put('backlog',`<b>${T.done}/${T.count}</b> tareas cerradas`+(doing?` · <b>${doing}</b> en curso`:'')+(blocked?` · <b>${blocked}</b> bloqueada${blocked>1?'s':''}`:'')+` · <b>${fmt1(T.estBuf)} h</b> por hacer`);
+    if(COSTS.length){const lo=COSTS.reduce((a,c)=>a+c.lo,0), hi=COSTS.reduce((a,c)=>a+c.hi,0); put('costos',`<b>USD ${fmt0(lo)}–${fmt0(hi)}</b> al mes en costos nuevos`)}
+    put('gantt',S.finish?`Cierre estimado <b>${fdate(S.finish)}</b> a ${fmt1(S.hpd)} h por día`:'Sin pendientes');
+    if(SESSIONS.length){const mins=t=>{const [h,m]=t.split(':').map(Number);return h*60+m}; let h=0,b=0; SESSIONS.forEach(d=>d.blocks.forEach(x=>{h+=(mins(x.e)-mins(x.s))/60;b++}));
+      put('ritmo',`<b>${fmt1(h)} h</b> en ${b} bloque${b>1?'s':''} y ${SESSIONS.length} día${SESSIONS.length>1?'s':''} con sesión`)}
   }
 
   // ---------- status bar ----------

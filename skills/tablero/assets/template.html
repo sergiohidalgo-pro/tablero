@@ -160,7 +160,7 @@ nav.sec{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 9
 nav.sec ul{list-style:none;margin:0;padding:0;display:flex;gap:2px;overflow-x:auto}
 nav.sec a{display:block;padding:13px 12px;font-size:13px;font-weight:500;color:var(--muted);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
 nav.sec a:hover,nav.sec a:focus-visible,nav.sec a.cur{color:var(--ink);outline:none;border-bottom-color:var(--accent)}
-/* status bar: a slim fixed bar that slides in the moment the title leaves the screen, so you always know which board and section you are on */
+/* status bar: a slim fixed bar that slides in the moment the title leaves the screen, so you always know which board you are on (the nav below marks the section) */
 .sbar{position:fixed;top:0;left:0;right:0;z-index:20;height:30px;display:flex;align-items:center;background:color-mix(in srgb,var(--bg) 96%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);transform:translateY(-100%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .18s ease}
 body.sb-on .sbar{transform:none;opacity:1;pointer-events:auto}
 nav.sec{transition:top .22s ease}
@@ -172,8 +172,6 @@ body.sb-on nav.sec{top:30px}
 .sbar .sb-dot.verde{background:var(--on);box-shadow:0 0 6px var(--on-glow)}
 .sbar .sb-dot.amarillo{background:var(--warn);box-shadow:0 0 6px var(--warn-glow)}
 .sbar .sb-dot.rojo{background:var(--bad);box-shadow:0 0 6px var(--bad-glow)}
-.sbar .sb-sec{flex:none;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;white-space:nowrap}
-.sbar .sb-sec:empty{display:none}
 .sbar .sb-s{display:flex;align-items:center;gap:12px;flex:1;min-width:0;overflow:hidden;color:var(--muted);white-space:nowrap}
 .sbar .sb-s b{color:var(--ink);font-weight:600}
 .sbar .sb-p{flex:none;width:64px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
@@ -418,7 +416,7 @@ footer code{font-family:var(--font-mono);font-size:12px}
 </div>
 </div>
 
-<div class="sbar" id="sbar" aria-hidden="true"><div class="wrap"><span class="sb-t"><span class="sb-dot" id="sb-dot"></span><span id="sb-title"></span></span><span class="sb-sec" id="sb-sec"></span><span class="sb-s" id="sb-sum"></span><span class="sb-d" id="sb-datos"></span></div></div>
+<div class="sbar" id="sbar" aria-hidden="true"><div class="wrap"><span class="sb-t"><span class="sb-dot" id="sb-dot"></span><span id="sb-title"></span></span><span class="sb-s" id="sb-sum"></span><span class="sb-d" id="sb-datos"></span></div></div>
 <nav class="sec"><div class="wrap"><ul>
   <li><a href="#donde">Dónde vamos</a></li>
   <li><a href="#arq">{{Arquitectura|Capa de detección|Mapa}}</a></li>
@@ -872,11 +870,6 @@ footer code{font-family:var(--font-mono);font-size:12px}
     // shown the moment the title has left the top of the screen
     if('IntersectionObserver' in window&&h1){new IntersectionObserver(([e])=>show(!e.isIntersecting&&e.boundingClientRect.bottom<=0),{threshold:0}).observe(h1)}
     else show(true);
-    // current section marker, same rule as the nav highlight
-    const links=[...document.querySelectorAll('nav.sec a')], sec=$('#sb-sec');
-    const secs=links.map(l=>document.querySelector(l.getAttribute('href'))).filter(Boolean);
-    if('IntersectionObserver' in window){const so=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const l=links.find(a=>a.getAttribute('href')==='#'+e.target.id); sec.textContent=l?l.textContent.trim():''}}),{rootMargin:'-35% 0px -60% 0px'}); secs.forEach(x=>so.observe(x))}
-    addEventListener('scroll',()=>{if(scrollY<40)sec.textContent=''},{passive:true});
   }
 
   // ---------- reveal on scroll + nav highlight ----------

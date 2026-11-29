@@ -160,6 +160,23 @@ nav.sec{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 8
 nav.sec ul{list-style:none;margin:0;padding:0;display:flex;gap:2px;overflow-x:auto}
 nav.sec a{display:block;padding:13px 12px;font-size:13px;font-weight:500;color:var(--muted);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
 nav.sec a:hover,nav.sec a:focus-visible,nav.sec a.cur{color:var(--ink);outline:none;border-bottom-color:var(--accent)}
+/* status bar: appears in the sticky nav once the header scrolls out, so you always know which board you are on */
+nav.sec .sb{display:flex;align-items:center;gap:16px;max-height:0;opacity:0;overflow:hidden;transform:translateY(-6px);padding:0 12px;font-size:13px;transition:max-height .35s ease,opacity .3s ease,transform .35s ease,padding .35s ease}
+nav.sec{transition:background .3s ease}
+nav.sec.stuck{background:color-mix(in srgb,var(--bg) 97%,transparent)}
+nav.sec.stuck .sb{max-height:52px;opacity:1;transform:none;padding:10px 12px 4px}
+nav.sec .sb-t{display:flex;align-items:center;gap:8px;min-width:0;max-width:40ch;font-family:var(--font-display);font-weight:700;font-size:14px;color:var(--ink);white-space:nowrap}
+nav.sec .sb-t>span:last-child{overflow:hidden;text-overflow:ellipsis}
+nav.sec .sb-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--faint)}
+nav.sec .sb-dot.verde{background:var(--on);box-shadow:0 0 8px var(--on-glow)}
+nav.sec .sb-dot.amarillo{background:var(--warn);box-shadow:0 0 8px var(--warn-glow)}
+nav.sec .sb-dot.rojo{background:var(--bad);box-shadow:0 0 8px var(--bad-glow)}
+nav.sec .sb-s{display:flex;gap:14px;flex:1;min-width:0;overflow:hidden;color:var(--muted);white-space:nowrap}
+nav.sec .sb-s b{color:var(--ink);font-weight:600}
+nav.sec .sb-p{flex:none;align-self:center;width:84px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+nav.sec .sb-p>i{display:block;height:100%;border-radius:3px;background:var(--on);transition:width .6s ease}
+nav.sec .sb-d{margin-left:auto;flex:none;color:var(--muted);white-space:nowrap}
+@media (max-width:720px){nav.sec .sb-s{display:none}}
 
 section{margin-bottom:48px}
 .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -394,7 +411,7 @@ footer code{font-family:var(--font-mono);font-size:12px}
 </div>
 </div>
 
-<nav class="sec"><div class="wrap"><ul>
+<nav class="sec"><div class="wrap"><div class="sb"><span class="sb-t"><span class="sb-dot" id="sb-dot"></span><span id="sb-title"></span></span><span class="sb-s" id="sb-sum"></span><span class="sb-d" id="sb-datos"></span></div><ul>
   <li><a href="#donde">Dónde vamos</a></li>
   <li><a href="#arq">{{Arquitectura|Capa de detección|Mapa}}</a></li>
   <li><a href="#backlog">Backlog</a></li>
@@ -508,10 +525,11 @@ footer code{font-family:var(--font-mono);font-size:12px}
       <label class="field">Días<select id="days"><option value="5" selected>Lunes a viernes</option><option value="6">Lunes a sábado</option><option value="7">Todos los días</option></select></label>
       <label class="field">Inicio<input id="start" type="date" value="{{AAAA-MM-DD}}"></label>
       <label class="field">Hora del bloque<input id="blockstart" type="time" value="09:00"></label>
+      <label class="field">Rango<select id="range"><option value="auto" selected>Automático</option><option value="all">Todo</option><option value="30">Últimos 30 días</option><option value="pend">Solo lo pendiente</option></select></label>
     </div>
     <div class="summary-line" id="gantt-summary"></div>
     <div class="gantt" id="gantt-box"><svg id="gantt-svg"></svg></div>
-    <p class="note">Verde = trabajo real registrado. Azul = proyección secuencial de lo pendiente al ritmo elegido; el tramo claro es el buffer. La línea roja marca hoy.</p>
+    <p class="note">Verde = trabajo real registrado. Azul = proyección secuencial de lo pendiente al ritmo elegido; el tramo claro es el buffer. La línea punteada marca hoy. «Rango» acota las fechas: en automático, si el proyecto pasa de 75 días muestra desde 30 días atrás; lo anterior queda como «‹ hasta» al inicio de su fila.</p>
   </div>
 </section>
 
@@ -586,7 +604,7 @@ footer code{font-family:var(--font-mono);font-size:12px}
   const DONE_BARS = [
     {name:'{{Plan + exploración}}', s:'2026-08-24', e:'2026-08-24'},
   ];
-  const TODAY = '{{AAAA-MM-DD}}';                 // línea roja del Gantt
+  const TODAY = '{{AAAA-MM-DD}}';                 // línea punteada de hoy en el Gantt
   const PHASE_ORDER = PHASES.map(p=>p.id);        // orden de proyección; ajústalo si el plan no es secuencial
   const EVAL_RECO = [                             // recomendaciones de ritmo (HTML corto)
     '<b>{{Un bloque fijo de N h al día}}</b>: {{consecuencia con lo pendiente}}.',
@@ -673,9 +691,17 @@ footer code{font-family:var(--font-mono);font-size:12px}
   function countWork(a,b,mode){let n=0;for(let d=new Date(a);d<=b;d=addDays(d,1))if(isWork(d,mode))n++;return n}
   function renderGantt(){
     const S=schedule(); const today=parseDate(TODAY);
-    const first=DONE_BARS.length?parseDate(DONE_BARS.map(b=>b.s).sort()[0]):today;
+    const earliest=DONE_BARS.length?parseDate(DONE_BARS.map(b=>b.s).sort()[0]):today;
     const last=addDays(S.finish||today,2);
-    const nDays=Math.round((last-first)/86400000)+1; const L=170, W=Math.max(820,L+nDays*34), colW=(W-L-20)/nDays, rowH=30, top=44;
+    // Rango: long projects squeeze every bar into a sliver, so "auto" starts 30 days back once the span passes 75 days.
+    const range=($('#range')||{}).value||'auto', span=Math.round((last-earliest)/86400000);
+    const planStart=S.groups.length&&S.groups[0].start?S.groups[0].start:today;
+    let first=earliest;
+    if(range==='30'||(range==='auto'&&span>75))first=addDays(today,-30);
+    else if(range==='pend')first=addDays(planStart<today?planStart:today,-2);
+    if(first<earliest)first=earliest;
+    const longest=Math.max(0,...DONE_BARS.map(b=>b.name.length),...S.groups.map(g=>(g.id+' · '+g.name).length));
+    const nDays=Math.round((last-first)/86400000)+1; const L=Math.max(170,Math.round(longest*6.4)+20), W=Math.max(820,L+nDays*34), colW=(W-L-20)/nDays, rowH=30, top=44;
     const rows=DONE_BARS.map(b=>({name:b.name,kind:'actual',s:parseDate(b.s),e:parseDate(b.e)})).concat(S.groups.map(g=>({name:`${g.id} · ${g.name}`,kind:'plan',s:g.start,dryEnd:g.dryEnd,e:g.end,h:g.hours})));
     const H=top+rows.length*rowH+20; const x=d=>L+Math.round((d-first)/86400000)*colW;
     let svg=`<svg id="gantt-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
@@ -684,7 +710,9 @@ footer code{font-family:var(--font-mono);font-size:12px}
       if(nDays<=40||i%2===0)svg+=`<text class="d" x="${wx+colW/2}" y="${top-14}" text-anchor="middle">${d.getDate()}</text>`;
       if(d.getDay()===1||i===0)svg+=`<text class="wk" x="${wx+2}" y="12">${DIAS[d.getDay()]} ${d.getDate()}-${MESES[d.getMonth()]}</text>`;}
     rows.forEach((r,i)=>{const y=top+i*rowH;svg+=`<text class="lbl" x="8" y="${y+15}">${r.name}</text>`;
-      if(r.kind==='actual'){svg+=`<rect class="actual bar-a" style="transition-delay:${i*90}ms" x="${x(r.s)+2}" y="${y+5}" width="${x(addDays(r.e,1))-x(r.s)-4}" height="16" rx="4"/>`}
+      if(r.kind==='actual'){
+        if(r.e<first){svg+=`<text class="d" x="${L+4}" y="${y+16}">‹ hasta ${r.e.getDate()}-${MESES[r.e.getMonth()]}</text>`}
+        else{const s=r.s<first?first:r.s;svg+=`<rect class="actual bar-a" style="transition-delay:${i*90}ms" x="${x(s)+2}" y="${y+5}" width="${x(addDays(r.e,1))-x(s)-4}" height="16" rx="4"/>`}}
       else{svg+=`<rect class="plan bar-a" style="transition-delay:${i*90}ms" x="${x(r.s)+2}" y="${y+5}" width="${Math.max(6,x(addDays(r.dryEnd,1))-x(r.s)-4)}" height="16" rx="4"/>`;
         if(r.e>r.dryEnd)svg+=`<rect class="buffer bar-a" style="transition-delay:${i*90+200}ms" x="${x(addDays(r.dryEnd,1))-2}" y="${y+5}" width="${x(addDays(r.e,1))-x(addDays(r.dryEnd,1))}" height="16" rx="4"/>`;
         svg+=`<text class="d" x="${x(addDays(r.e,1))+6}" y="${y+16}">~${fmt1(r.h)} h</text>`}});
@@ -694,6 +722,7 @@ footer code{font-family:var(--font-mono);font-size:12px}
     const T=totals(S.buffer); const workdays=S.groups.length?countWork(parseDate(startDate()),S.finish,S.mode):0;
     const bs=$('#blockstart').value||'09:00'; const [bh,bm]=bs.split(':').map(Number); const endM=bh*60+bm+Math.round(S.hpd*60); const endStr=`${String(Math.floor(endM/60)%24).padStart(2,'0')}:${String(endM%60).padStart(2,'0')}`;
     $('#gantt-summary').innerHTML=`<span>Pendiente con buffer <b>${fmt1(T.estBuf)} h</b></span><span>Bloque diario <b>${bs}–${endStr}</b> (${fmt1(S.hpd)} h)</span><span>Días de trabajo <b>${workdays}</b></span><span>Cierre estimado <b>${S.finish?fdate(S.finish):'–'}</b></span>`;
+    renderStatus(S,T);
     renderRhythm(S);
   }
 
@@ -794,6 +823,22 @@ footer code{font-family:var(--font-mono);font-size:12px}
     });
   }
 
+  // ---------- status bar ----------
+  function renderStatus(S,T){
+    const h1=document.querySelector('header.top h1'); $('#sb-title').textContent=h1?h1.textContent.trim():document.title;
+    const est=(typeof CONTEXTO==='object'&&CONTEXTO&&CONTEXTO.estado)||''; const dot=$('#sb-dot');
+    dot.className='sb-dot '+est; dot.title={rojo:'faltan definiciones',amarillo:'avanza con reservas',verde:'contexto completo'}[est]||'';
+    const pctE=Math.round(T.actual/((T.actual+T.estBuf)||1)*100);
+    const pctT=Math.round(T.done/(T.count||1)*100);
+    $('#sb-sum').innerHTML=`<span class="sb-p" title="${pctT} % de tareas cerradas"><i style="width:${pctT}%"></i></span><span><b>${T.done}/${T.count}</b> tareas</span><span><b>${pctE} %</b> por esfuerzo</span><span><b>${fmt1(T.estBuf)} h</b> por hacer</span><span>cierre <b>${S.finish?fdate(S.finish):'–'}</b></span>`;
+    const d=$('#sb-datos'); if(d&&!d.dataset.live){const st=document.querySelector('header.top .stamp span:not(.dot)'); const m=st&&st.textContent.match(/actualizado\s+([^·]+)/); d.textContent=m?'actualizado '+m[1].trim():''}
+  }
+  function stickStatus(){
+    const hdr=document.querySelector('header.top h1'), nav=document.querySelector('nav.sec'); if(!hdr||!nav)return;
+    if('IntersectionObserver' in window){new IntersectionObserver(([e])=>nav.classList.toggle('stuck',!e.isIntersecting&&e.boundingClientRect.top<0),{threshold:0}).observe(hdr)}
+    else{nav.classList.add('stuck')}
+  }
+
   // ---------- reveal on scroll + nav highlight ----------
   function observe(){
     const all=[...document.querySelectorAll('.rv')];
@@ -827,9 +872,9 @@ footer code{font-family:var(--font-mono);font-size:12px}
   }
 
   // ---------- init ----------
-  ['hpd','days','start','blockstart','buffer','rate'].forEach(id=>{const el=$('#'+id);const v=load(id,null);if(v!==null)el.value=v;el.addEventListener('input',()=>{store(id,el.value);renderMeters();renderGantt()})});
+  ['hpd','days','start','blockstart','range','buffer','rate'].forEach(id=>{const el=$('#'+id);const v=load(id,null);if(v!==null)el.value=v;el.addEventListener('input',()=>{store(id,el.value);renderMeters();renderGantt()})});
   renderSello(); decorateDiagram(); wireBoxes(); if(load('view','hoy')==='meta')setView(true);
-  renderPhases(); renderGantt(); observe(); idle();
+  renderPhases(); renderGantt(); observe(); idle(); stickStatus();
   setTimeout(renderMeters,150);
 })();
 </script>

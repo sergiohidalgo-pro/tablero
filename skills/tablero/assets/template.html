@@ -351,6 +351,10 @@ table.cost tr.total td{font-weight:600;border-bottom:0;border-top:2px solid var(
 .gantt .bar-a{transform-box:fill-box;transform-origin:left center;transform:scaleX(0);opacity:0;transition:transform 1.1s cubic-bezier(.25,.8,.25,1),opacity .4s ease}
 .gantt.in .bar-a{transform:scaleX(1);opacity:1}
 .gantt .lbl{font-weight:500}
+.gantt .brk rect{fill:var(--surface-2);opacity:.7}
+.gantt .brk polyline{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linejoin:round}
+.gantt .brk text{fill:var(--faint);font-size:10px}
+.gantt .brk{cursor:help}
 .summary-line{display:flex;gap:22px;flex-wrap:wrap;font-size:13.5px;margin-top:8px;color:var(--muted)}
 .summary-line b{font-family:var(--font-display);font-size:17px;color:var(--ink)}
 
@@ -529,11 +533,11 @@ footer code{font-family:var(--font-mono);font-size:12px}
       <label class="field">Días<select id="days"><option value="5" selected>Lunes a viernes</option><option value="6">Lunes a sábado</option><option value="7">Todos los días</option></select></label>
       <label class="field">Inicio<input id="start" type="date" value="{{AAAA-MM-DD}}"></label>
       <label class="field">Hora del bloque<input id="blockstart" type="time" value="09:00"></label>
-      <label class="field">Rango<select id="range"><option value="auto" selected>Automático</option><option value="all">Todo</option><option value="30">Últimos 30 días</option><option value="pend">Solo lo pendiente</option></select></label>
+      <label class="field">Rango<select id="range"><option value="auto" selected>Automático (pliega pausas)</option><option value="all">Todo, día a día</option><option value="30">Últimos 30 días</option><option value="pend">Solo lo pendiente</option></select></label>
     </div>
     <div class="summary-line" id="gantt-summary"></div>
     <div class="gantt" id="gantt-box"><svg id="gantt-svg"></svg></div>
-    <p class="note">Verde = trabajo real registrado. Azul = proyección secuencial de lo pendiente al ritmo elegido; el tramo claro es el buffer. La línea punteada marca hoy. «Rango» acota las fechas: en automático, si el proyecto pasa de 75 días muestra desde 30 días atrás; lo anterior queda como «‹ hasta» al inicio de su fila.</p>
+    <p class="note">Verde = trabajo real registrado. Azul = proyección secuencial de lo pendiente al ritmo elegido; el tramo claro es el buffer. La línea punteada marca hoy. En automático, los tramos de 8 días o más sin actividad se pliegan en una franja angosta con línea en zigzag; pasa el mouse sobre ella para ver las fechas. «Últimos 30 días» y «Solo lo pendiente» recortan el inicio y lo anterior queda como «‹ hasta».</p>
   </div>
 </section>
 
@@ -697,26 +701,51 @@ footer code{font-family:var(--font-mono);font-size:12px}
     const S=schedule(); const today=parseDate(TODAY);
     const earliest=DONE_BARS.length?parseDate(DONE_BARS.map(b=>b.s).sort()[0]):today;
     const last=addDays(S.finish||today,2);
-    // Rango: long projects squeeze every bar into a sliver, so "auto" starts 30 days back once the span passes 75 days.
-    const range=($('#range')||{}).value||'auto', span=Math.round((last-earliest)/86400000);
+    // Rango: "auto" keeps every bar and folds long stretches without activity into a narrow break,
+    // "30"/"pend" clip the start (older bars show as "‹ hasta"), "all" draws every day.
+    const range=($('#range')||{}).value||'auto';
     const planStart=S.groups.length&&S.groups[0].start?S.groups[0].start:today;
     let first=earliest;
-    if(range==='30'||(range==='auto'&&span>75))first=addDays(today,-30);
+    if(range==='30')first=addDays(today,-30);
     else if(range==='pend')first=addDays(planStart<today?planStart:today,-2);
     if(first<earliest)first=earliest;
-    const longest=Math.max(0,...DONE_BARS.map(b=>b.name.length),...S.groups.map(g=>(g.id+' · '+g.name).length));
-    const nDays=Math.round((last-first)/86400000)+1; const L=Math.max(170,Math.round(longest*6.4)+20), W=Math.max(820,L+nDays*34), colW=(W-L-20)/nDays, rowH=30, top=44;
     const rows=DONE_BARS.map(b=>({name:b.name,kind:'actual',s:parseDate(b.s),e:parseDate(b.e)})).concat(S.groups.map(g=>({name:`${g.id} · ${g.name}`,kind:'plan',s:g.start,dryEnd:g.dryEnd,e:g.end,h:g.hours})));
-    const H=top+rows.length*rowH+20; const x=d=>L+Math.round((d-first)/86400000)*colW;
+    const DAY=86400000, key=d=>Math.round((d-first)/DAY), nAll=key(last)+1;
+    // active days: any bar, plus a margin around today so "hoy" never falls into a break
+    const active=new Array(nAll).fill(false);
+    const mark=(s,e)=>{for(let i=Math.max(0,key(s));i<=Math.min(nAll-1,key(e));i++)active[i]=true};
+    rows.forEach(r=>{if(r.e>=first)mark(r.s<first?first:r.s,r.e)}); mark(addDays(today,-1),addDays(today,1));
+    const GAP_MIN=8, BRK=30; const cols=[];
+    for(let i=0;i<nAll;){
+      if(range==='auto'&&!active[i]){let j=i;while(j<nAll&&!active[j])j++; if(j-i>=GAP_MIN&&i>0&&j<nAll){cols.push({gap:true,from:i,to:j-1});i=j;continue}}
+      cols.push({gap:false,i});i++;
+    }
+    const nDay=cols.filter(c=>!c.gap).length, nGap=cols.length-nDay;
+    const longest=Math.max(0,...rows.map(r=>r.name.length));
+    const L=Math.max(170,Math.round(longest*6.4)+20), W=Math.max(820,L+nDay*34+nGap*BRK), colW=(W-L-20-nGap*BRK)/Math.max(1,nDay), rowH=30, top=44;
+    const H=top+rows.length*rowH+20;
+    const pos=new Array(nAll+1); let cx=L;
+    cols.forEach(c=>{if(c.gap){for(let k=c.from;k<=c.to;k++)pos[k]=cx;cx+=BRK}else{pos[c.i]=cx;cx+=colW}}); pos[nAll]=cx;
+    const x=d=>{const k=key(d);return k<0?L:k>nAll?cx:pos[k]};
+    const fd=d=>`${d.getDate()}-${MESES[d.getMonth()]}`;
     let svg=`<svg id="gantt-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
-    for(let i=0;i<nDays;i++){const d=addDays(first,i);const wx=x(d);if(!isWork(d,S.mode))svg+=`<rect class="we" x="${wx}" y="${top-8}" width="${colW}" height="${H-top}"/>`;
+    let prevGap=true, dayN=0;
+    cols.forEach(c=>{
+      if(c.gap){const gx=pos[c.from], a=addDays(first,c.from), z=addDays(first,c.to), n=c.to-c.from+1, mid=gx+BRK/2;
+        const zig=[]; for(let yy=top-8,t=0;yy<H-10;yy+=8,t++)zig.push(`${mid+(t%2?3:-3)},${yy}`);
+        svg+=`<g class="brk"><title>Sin actividad: ${fd(a)} al ${fd(z)} (${n} días)</title><rect x="${gx}" y="${top-8}" width="${BRK}" height="${H-top-2}"/><polyline points="${zig.join(' ')}"/><text class="d" x="${mid}" y="${top-14}" text-anchor="middle">${n>=14?Math.round(n/7)+' sem':n+' d'}</text></g>`;
+        prevGap=true; return}
+      const d=addDays(first,c.i), wx=pos[c.i];
+      if(!isWork(d,S.mode))svg+=`<rect class="we" x="${wx}" y="${top-8}" width="${colW}" height="${H-top}"/>`;
       svg+=`<line class="grid" x1="${wx}" y1="${top-8}" x2="${wx}" y2="${H-10}"/>`;
-      if(nDays<=40||i%2===0)svg+=`<text class="d" x="${wx+colW/2}" y="${top-14}" text-anchor="middle">${d.getDate()}</text>`;
-      if(d.getDay()===1||i===0)svg+=`<text class="wk" x="${wx+2}" y="12">${DIAS[d.getDay()]} ${d.getDate()}-${MESES[d.getMonth()]}</text>`;}
+      if(nDay<=40||dayN%2===0)svg+=`<text class="d" x="${wx+colW/2}" y="${top-14}" text-anchor="middle">${d.getDate()}</text>`;
+      if(d.getDay()===1||prevGap)svg+=`<text class="wk" x="${wx+2}" y="12">${DIAS[d.getDay()]} ${fd(d)}</text>`;
+      prevGap=false; dayN++;
+    });
     rows.forEach((r,i)=>{const y=top+i*rowH;svg+=`<text class="lbl" x="8" y="${y+15}">${r.name}</text>`;
       if(r.kind==='actual'){
-        if(r.e<first){svg+=`<text class="d" x="${L+4}" y="${y+16}">‹ hasta ${r.e.getDate()}-${MESES[r.e.getMonth()]}</text>`}
-        else{const s=r.s<first?first:r.s;svg+=`<rect class="actual bar-a" style="transition-delay:${i*90}ms" x="${x(s)+2}" y="${y+5}" width="${x(addDays(r.e,1))-x(s)-4}" height="16" rx="4"/>`}}
+        if(r.e<first){svg+=`<text class="d" x="${L+4}" y="${y+16}">‹ hasta ${fd(r.e)}</text>`}
+        else{const s=r.s<first?first:r.s;svg+=`<rect class="actual bar-a" style="transition-delay:${i*90}ms" x="${x(s)+2}" y="${y+5}" width="${Math.max(6,x(addDays(r.e,1))-x(s)-4)}" height="16" rx="4"/>`}}
       else{svg+=`<rect class="plan bar-a" style="transition-delay:${i*90}ms" x="${x(r.s)+2}" y="${y+5}" width="${Math.max(6,x(addDays(r.dryEnd,1))-x(r.s)-4)}" height="16" rx="4"/>`;
         if(r.e>r.dryEnd)svg+=`<rect class="buffer bar-a" style="transition-delay:${i*90+200}ms" x="${x(addDays(r.dryEnd,1))-2}" y="${y+5}" width="${x(addDays(r.e,1))-x(addDays(r.dryEnd,1))}" height="16" rx="4"/>`;
         svg+=`<text class="d" x="${x(addDays(r.e,1))+6}" y="${y+16}">~${fmt1(r.h)} h</text>`}});

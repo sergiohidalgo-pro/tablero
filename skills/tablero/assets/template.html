@@ -156,27 +156,30 @@ dialog.md .md-f button:focus-visible{outline:2px solid var(--accent);outline-off
 .led.bad{background:var(--bad);box-shadow:0 0 10px var(--bad-glow);animation:blink 1.4s steps(1) infinite}
 
 /* ---------- nav ---------- */
-nav.sec{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin-bottom:30px}
+nav.sec{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 97%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin-bottom:30px}
 nav.sec ul{list-style:none;margin:0;padding:0;display:flex;gap:2px;overflow-x:auto}
 nav.sec a{display:block;padding:13px 12px;font-size:13px;font-weight:500;color:var(--muted);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
 nav.sec a:hover,nav.sec a:focus-visible,nav.sec a.cur{color:var(--ink);outline:none;border-bottom-color:var(--accent)}
-/* status bar: appears in the sticky nav once the header scrolls out, so you always know which board you are on */
-nav.sec .sb{display:flex;align-items:center;gap:16px;max-height:0;opacity:0;overflow:hidden;transform:translateY(-6px);padding:0 12px;font-size:13px;transition:max-height .35s ease,opacity .3s ease,transform .35s ease,padding .35s ease}
-nav.sec{transition:background .3s ease}
-nav.sec.stuck{background:color-mix(in srgb,var(--bg) 97%,transparent)}
-nav.sec.stuck .sb{max-height:52px;opacity:1;transform:none;padding:10px 12px 4px}
-nav.sec .sb-t{display:flex;align-items:center;gap:8px;min-width:0;max-width:40ch;font-family:var(--font-display);font-weight:700;font-size:14px;color:var(--ink);white-space:nowrap}
-nav.sec .sb-t>span:last-child{overflow:hidden;text-overflow:ellipsis}
-nav.sec .sb-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--faint)}
-nav.sec .sb-dot.verde{background:var(--on);box-shadow:0 0 8px var(--on-glow)}
-nav.sec .sb-dot.amarillo{background:var(--warn);box-shadow:0 0 8px var(--warn-glow)}
-nav.sec .sb-dot.rojo{background:var(--bad);box-shadow:0 0 8px var(--bad-glow)}
-nav.sec .sb-s{display:flex;gap:14px;flex:1;min-width:0;overflow:hidden;color:var(--muted);white-space:nowrap}
-nav.sec .sb-s b{color:var(--ink);font-weight:600}
-nav.sec .sb-p{flex:none;align-self:center;width:84px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
-nav.sec .sb-p>i{display:block;height:100%;border-radius:3px;background:var(--on);transition:width .6s ease}
-nav.sec .sb-d{margin-left:auto;flex:none;color:var(--muted);white-space:nowrap}
-@media (max-width:720px){nav.sec .sb-s{display:none}}
+/* status bar: a slim fixed bar that slides in the moment the title leaves the screen, so you always know which board and section you are on */
+.sbar{position:fixed;top:0;left:0;right:0;z-index:20;height:30px;display:flex;align-items:center;background:color-mix(in srgb,var(--bg) 96%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);transform:translateY(-100%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .18s ease}
+body.sb-on .sbar{transform:none;opacity:1;pointer-events:auto}
+nav.sec{transition:top .22s ease}
+body.sb-on nav.sec{top:30px}
+.sbar .wrap{display:flex;align-items:center;gap:12px;width:100%;font-size:12px;line-height:1}
+.sbar .sb-t{display:flex;align-items:center;gap:7px;min-width:0;max-width:34ch;font-family:var(--font-display);font-weight:700;font-size:13px;color:var(--ink);white-space:nowrap}
+.sbar .sb-t>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.sbar .sb-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.sbar .sb-dot.verde{background:var(--on);box-shadow:0 0 6px var(--on-glow)}
+.sbar .sb-dot.amarillo{background:var(--warn);box-shadow:0 0 6px var(--warn-glow)}
+.sbar .sb-dot.rojo{background:var(--bad);box-shadow:0 0 6px var(--bad-glow)}
+.sbar .sb-sec{flex:none;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;white-space:nowrap}
+.sbar .sb-sec:empty{display:none}
+.sbar .sb-s{display:flex;align-items:center;gap:12px;flex:1;min-width:0;overflow:hidden;color:var(--muted);white-space:nowrap}
+.sbar .sb-s b{color:var(--ink);font-weight:600}
+.sbar .sb-p{flex:none;width:64px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.sbar .sb-p>i{display:block;height:100%;border-radius:2px;background:var(--on);transition:width .6s ease}
+.sbar .sb-d{margin-left:auto;flex:none;color:var(--muted);white-space:nowrap;position:relative}
+@media (max-width:720px){.sbar .sb-s{display:none}}
 
 section{margin-bottom:48px}
 .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -411,7 +414,8 @@ footer code{font-family:var(--font-mono);font-size:12px}
 </div>
 </div>
 
-<nav class="sec"><div class="wrap"><div class="sb"><span class="sb-t"><span class="sb-dot" id="sb-dot"></span><span id="sb-title"></span></span><span class="sb-s" id="sb-sum"></span><span class="sb-d" id="sb-datos"></span></div><ul>
+<div class="sbar" id="sbar" aria-hidden="true"><div class="wrap"><span class="sb-t"><span class="sb-dot" id="sb-dot"></span><span id="sb-title"></span></span><span class="sb-sec" id="sb-sec"></span><span class="sb-s" id="sb-sum"></span><span class="sb-d" id="sb-datos"></span></div></div>
+<nav class="sec"><div class="wrap"><ul>
   <li><a href="#donde">Dónde vamos</a></li>
   <li><a href="#arq">{{Arquitectura|Capa de detección|Mapa}}</a></li>
   <li><a href="#backlog">Backlog</a></li>
@@ -834,9 +838,16 @@ footer code{font-family:var(--font-mono);font-size:12px}
     const d=$('#sb-datos'); if(d&&!d.dataset.live){const st=document.querySelector('header.top .stamp span:not(.dot)'); const m=st&&st.textContent.match(/actualizado\s+([^·]+)/); d.textContent=m?'actualizado '+m[1].trim():''}
   }
   function stickStatus(){
-    const hdr=document.querySelector('header.top h1'), nav=document.querySelector('nav.sec'); if(!hdr||!nav)return;
-    if('IntersectionObserver' in window){new IntersectionObserver(([e])=>nav.classList.toggle('stuck',!e.isIntersecting&&e.boundingClientRect.top<0),{threshold:0}).observe(hdr)}
-    else{nav.classList.add('stuck')}
+    const h1=document.querySelector('header.top h1'), bar=$('#sbar');
+    const show=on=>{document.body.classList.toggle('sb-on',on); bar.setAttribute('aria-hidden',on?'false':'true')};
+    // shown the moment the title has left the top of the screen
+    if('IntersectionObserver' in window&&h1){new IntersectionObserver(([e])=>show(!e.isIntersecting&&e.boundingClientRect.bottom<=0),{threshold:0}).observe(h1)}
+    else show(true);
+    // current section marker, same rule as the nav highlight
+    const links=[...document.querySelectorAll('nav.sec a')], sec=$('#sb-sec');
+    const secs=links.map(l=>document.querySelector(l.getAttribute('href'))).filter(Boolean);
+    if('IntersectionObserver' in window){const so=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const l=links.find(a=>a.getAttribute('href')==='#'+e.target.id); sec.textContent=l?l.textContent.trim():''}}),{rootMargin:'-35% 0px -60% 0px'}); secs.forEach(x=>so.observe(x))}
+    addEventListener('scroll',()=>{if(scrollY<40)sec.textContent=''},{passive:true});
   }
 
   // ---------- reveal on scroll + nav highlight ----------
